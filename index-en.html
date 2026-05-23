@@ -176,6 +176,16 @@ body.lang-zh .zh-inline { display: inline; }
 .order-table .prod-name { color: var(--text-mid); font-size: 13px; }
 .order-table .price-cell { font-weight: 700; color: var(--accent); text-align: right; font-family: 'Courier New', monospace; }
 .order-table .subtotal-cell { font-weight: 700; color: var(--text); text-align: right; font-family: 'Courier New', monospace; }
+.cart-table { table-layout: fixed; }
+.cart-table th,
+.cart-table td { box-sizing: border-box; }
+.cart-table .select-col { width: 44px; text-align: center; }
+.cart-table .stock-col { width: 86px; text-align: center; }
+.cart-table .price-col,
+.cart-table .subtotal-col { width: 132px; text-align: right; }
+.cart-table .qty-col { width: 128px; text-align: center; }
+.cart-table .action-col { width: 44px; text-align: center; }
+.cart-table .qty-input { margin: 0 auto; display: block; }
 .qty-input { width: 90px; padding: 7px 10px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; text-align: center; outline: none; transition: var(--transition); }
 .qty-input:focus { border-color: var(--primary); }
 .qty-input.error { border-color: var(--error); background: var(--error-bg); }
@@ -541,7 +551,7 @@ body.lang-zh .zh-inline { display: inline; }
 }
 
 .order-document-frame {
-  max-width: 980px;
+  max-width: 1160px;
   margin: 20px auto 0;
   background: var(--white);
   border: 1px solid var(--border-light);
@@ -554,10 +564,10 @@ body.lang-zh .zh-inline { display: inline; }
 .po-document {
   background: #fff;
   color: #17212F;
-  padding: 34px;
-  font-size: 12px;
-  line-height: 1.45;
-  min-width: 760px;
+  padding: 26px 30px;
+  font-size: 11.6px;
+  line-height: 1.36;
+  min-width: 1020px;
 }
 
 .po-header {
@@ -601,13 +611,18 @@ body.lang-zh .zh-inline { display: inline; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
+}
+
+.po-meta-grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
 }
 
 .po-box {
   border: 1px solid #D8E0EA;
   border-radius: 6px;
-  padding: 12px;
+  padding: 10px 12px;
   background: #F8FAFC;
 }
 
@@ -633,22 +648,28 @@ body.lang-zh .zh-inline { display: inline; }
 .po-table {
   width: 100%;
   border-collapse: collapse;
-  margin: 14px 0;
+  margin: 12px 0;
+  table-layout: fixed;
 }
 
 .po-table th {
   background: #12345A;
   color: #fff;
-  padding: 8px;
+  padding: 6px 7px;
   border: 1px solid #12345A;
-  font-size: 11px;
+  font-size: 10.5px;
   text-align: left;
 }
 
 .po-table td {
-  padding: 8px;
+  padding: 6px 7px;
   border: 1px solid #D8E0EA;
   vertical-align: top;
+}
+
+.po-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 .po-table .num {
@@ -663,7 +684,7 @@ body.lang-zh .zh-inline { display: inline; }
 }
 
 .po-totals .po-line {
-  padding: 7px 10px;
+  padding: 6px 10px;
   border-bottom: 1px solid #D8E0EA;
 }
 
@@ -676,22 +697,25 @@ body.lang-zh .zh-inline { display: inline; }
 }
 
 .po-terms {
-  margin-top: 18px;
+  margin-top: 12px;
   border-top: 1px solid #D8E0EA;
-  padding-top: 12px;
+  padding-top: 10px;
   color: #596579;
 }
 
 .po-signatures {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 26px;
-  margin-top: 32px;
+  gap: 34px;
+  margin-top: 22px;
 }
 
 .po-signature-line {
-  border-top: 1px solid #17212F;
-  padding-top: 6px;
+  min-height: 82px;
+  border-bottom: 1px solid #17212F;
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 7px;
   color: #596579;
 }
 
@@ -1830,16 +1854,16 @@ body.lang-zh .workflow-step span {
       </div>
 
       <div class="order-table-wrap">
-        <table class="order-table">
+        <table class="order-table cart-table">
           <thead>
             <tr>
-              <th style="width:40px;"><span class="en-only">✓</span><span class="zh-only">✓</span></th>
+              <th class="select-col"><span class="en-only">✓</span><span class="zh-only">✓</span></th>
               <th><span class="en-only">Product</span><span class="zh-only">产品</span></th>
-              <th class="center"><span class="en-only">Stock</span><span class="zh-only">库存</span></th>
-              <th class="num"><span class="en-only">Unit Price</span><span class="zh-only">单价</span></th>
-              <th class="num"><span class="en-only">Quantity</span><span class="zh-only">数量</span></th>
-              <th class="num"><span class="en-only">Subtotal</span><span class="zh-only">小计</span></th>
-              <th style="width:40px;"></th>
+              <th class="stock-col"><span class="en-only">Stock</span><span class="zh-only">库存</span></th>
+              <th class="price-col"><span class="en-only">Unit Price</span><span class="zh-only">单价</span></th>
+              <th class="qty-col"><span class="en-only">Quantity</span><span class="zh-only">数量</span></th>
+              <th class="subtotal-col"><span class="en-only">Subtotal</span><span class="zh-only">小计</span></th>
+              <th class="action-col"></th>
             </tr>
           </thead>
           <tbody id="cart-tbody"></tbody>
@@ -3190,14 +3214,34 @@ function buildOrderDocumentHTML(order) {
 
       <div class="po-meta-grid">
         <div class="po-box">
-          <h3>Order Information / 订单资料</h3>
-          <div class="po-line"><span>Order No.</span><strong>${escapeHtml(order.id)}</strong></div>
-          <div class="po-line"><span>Currency</span><strong>${escapeHtml(currency)}</strong></div>
-          <div class="po-line"><span>Tax</span><strong>${escapeHtml(taxLabel)}</strong></div>
-          <div class="po-line"><span>Status</span><strong>${escapeHtml(order.status || 'pending')}</strong></div>
+          <h3>Order No. / 订单号</h3>
+          <strong>${escapeHtml(order.id)}</strong>
         </div>
         <div class="po-box">
-          <h3>Supplier / 供应商</h3>
+          <h3>Date / 日期</h3>
+          <strong>${escapeHtml(order.date)}</strong>
+        </div>
+        <div class="po-box">
+          <h3>Currency / 货币</h3>
+          <strong>${escapeHtml(currency)}</strong>
+        </div>
+        <div class="po-box">
+          <h3>Tax / 税项</h3>
+          <strong>${escapeHtml(taxLabel)}</strong>
+        </div>
+      </div>
+
+      <div class="po-parties">
+        <div class="po-box">
+          <h3>BUYER / 买方</h3>
+          <div><strong>${escapeHtml(order.customer?.company || '-')}</strong></div>
+          <div>Contact: ${escapeHtml(order.customer?.name || '-')}</div>
+          <div>Email: ${escapeHtml(order.customer?.email || '-')}</div>
+          <div>Phone: ${escapeHtml(order.customer?.phone || '-')}</div>
+          <div style="margin-top:5px;white-space:pre-wrap;">Remarks: ${escapeHtml(order.customer?.notes || 'No special requirements.')}</div>
+        </div>
+        <div class="po-box">
+          <h3>SUPPLIER / 供应商</h3>
           <div><strong>FUKA Cutting Tools Co., Ltd.</strong></div>
           <div>Email: sales@fukatools.com</div>
           <div>Phone: +852 2345 6789</div>
@@ -3205,29 +3249,15 @@ function buildOrderDocumentHTML(order) {
         </div>
       </div>
 
-      <div class="po-parties">
-        <div class="po-box">
-          <h3>Buyer / 客户</h3>
-          <div><strong>${escapeHtml(order.customer?.company || '-')}</strong></div>
-          <div>Contact: ${escapeHtml(order.customer?.name || '-')}</div>
-          <div>Email: ${escapeHtml(order.customer?.email || '-')}</div>
-          <div>Phone: ${escapeHtml(order.customer?.phone || '-')}</div>
-        </div>
-        <div class="po-box">
-          <h3>Remarks / 备注</h3>
-          <div style="white-space:pre-wrap;">${escapeHtml(order.customer?.notes || 'No special requirements.')}</div>
-        </div>
-      </div>
-
       <table class="po-table">
         <thead>
           <tr>
-            <th style="width:42px;">#</th>
-            <th>Model / 型号</th>
+            <th style="width:38px;">#</th>
+            <th style="width:130px;">Model / 型号</th>
             <th>Description / 产品说明</th>
-            <th class="num">Qty / 数量</th>
-            <th class="num">Unit Price / 单价</th>
-            <th class="num">Amount / 金额</th>
+            <th class="num" style="width:70px;">Qty / 数量</th>
+            <th class="num" style="width:112px;">Unit Price / 单价</th>
+            <th class="num" style="width:120px;">Amount / 金额</th>
           </tr>
         </thead>
         <tbody>
@@ -3257,13 +3287,16 @@ function buildOrderDocumentHTML(order) {
       <div class="po-terms">
         <strong>Terms / 条款</strong>
         <div>1. This document is generated from the FUKA ordering portal and is subject to final quotation and stock confirmation.</div>
+        <div>　 本订单由 FUKA 订购系统生成，最终价格、交期及库存以供应商确认报价为准。</div>
         <div>2. Custom tools are quotation items and will be confirmed separately by the sales team.</div>
+        <div>　 非标刀具属于询价项目，规格、价格及交期需由销售人员另行确认。</div>
         <div>3. CNY orders may include or exclude tax according to the setting shown above. USD and HKD orders do not include tax.</div>
+        <div>　 人民币订单按上方设置显示含税或未税；美元及港币订单不含税项。</div>
       </div>
 
       <div class="po-signatures">
-        <div class="po-signature-line">Prepared By / 制单</div>
-        <div class="po-signature-line">Approved By / 审批</div>
+        <div class="po-signature-line">Buyer Signature / 买方签署</div>
+        <div class="po-signature-line">Supplier Confirmation / 供应商确认</div>
       </div>
     </div>
   `;
@@ -3274,9 +3307,10 @@ function buildStandaloneOrderHTML(order) {
 <html><head><meta charset="UTF-8"><title>${escapeHtml(order.id)} FUKA Purchase Order</title>
 <style>
 body{font-family:Arial,'Microsoft YaHei',sans-serif;margin:0;background:#eef2f6;color:#17212F;}
-.print-shell{max-width:980px;margin:24px auto;background:#fff;box-shadow:0 8px 28px rgba(0,0,0,.12);}
+.print-shell{max-width:1160px;margin:18px auto;background:#fff;box-shadow:0 8px 28px rgba(0,0,0,.12);}
 ${[...document.querySelectorAll('style')].map(style => style.textContent).join('\n')}
-@media print{body{background:#fff}.print-shell{box-shadow:none;margin:0;max-width:none}.po-document{min-width:0}.no-print{display:none!important}}
+@page{size:A4 landscape;margin:9mm}
+@media print{body{background:#fff}.print-shell{box-shadow:none;margin:0;max-width:none}.po-document{min-width:0;padding:0}.no-print{display:none!important}}
 </style></head><body><div class="print-shell">${buildOrderDocumentHTML(order)}</div></body></html>`;
 }
 
@@ -3470,7 +3504,7 @@ function renderCart() {
     if (!p && !c.custom) return '';
     if (c.custom) {
       return `<tr>
-        <td style="text-align:center;">
+        <td class="select-col">
           <input type="checkbox" checked onchange="removeCartItem('${c.id}')" style="width:18px;height:18px;cursor:pointer;accent-color:var(--primary);">
         </td>
         <td>
@@ -3482,14 +3516,14 @@ function renderCart() {
           ${c.spec ? `<div style="margin-top:4px;font-size:12px;color:var(--text-mid);white-space:pre-wrap;">${c.spec}</div>` : ''}
           <div class="stock-low" style="margin-top:3px;">${currentLang==='en'?'Custom quote item':'非标待报价'}</div>
         </td>
-        <td style="text-align:center;font-size:13px;color:var(--text-mid);">-</td>
-        <td class="price-cell">${currentLang==='en'?'TBD':'待报价'}</td>
-        <td style="text-align:center;">
+        <td class="stock-col" style="font-size:13px;color:var(--text-mid);">-</td>
+        <td class="price-cell price-col">${currentLang==='en'?'TBD':'待报价'}</td>
+        <td class="qty-col">
           <input type="number" min="1" value="${c.qty}" class="qty-input"
             onchange="updateCartQty('${c.id}', this.value)">
         </td>
-        <td class="subtotal-cell">-</td>
-        <td style="text-align:center;">
+        <td class="subtotal-cell subtotal-col">-</td>
+        <td class="action-col">
           <button onclick="removeCartItem('${c.id}')" style="background:none;border:none;color:var(--text-light);cursor:pointer;font-size:18px;padding:4px;" title="Remove">✕</button>
         </td>
       </tr>`;
@@ -3500,7 +3534,7 @@ function renderCart() {
     const inputClass = overStock ? 'qty-input error' : 'qty-input';
 
     return `<tr>
-      <td style="text-align:center;">
+      <td class="select-col">
         <input type="checkbox" checked onchange="removeCartItem('${c.id}'); renderProdTable(getCurrentProducts())" style="width:18px;height:18px;cursor:pointer;accent-color:var(--primary);">
       </td>
       <td>
@@ -3512,16 +3546,16 @@ function renderCart() {
         <div class="${stockClass}" style="margin-top:3px;">${currentLang==='en'?'Stock: ':'库存: '}${p.stock}</div>
         ${overStock ? `<div class="stock-error-msg">⚠️ ${currentLang==='en'?'Exceeds stock!':'超出库存！'}</div>` : ''}
       </td>
-      <td style="text-align:center;font-size:13px;color:var(--text-mid);">${p.stock}</td>
-      <td class="price-cell">${c.unitPrice > 0 ? formatMoney(c.unitPrice) : '-'}</td>
-      <td style="text-align:center;">
+      <td class="stock-col" style="font-size:13px;color:var(--text-mid);">${p.stock}</td>
+      <td class="price-cell price-col">${c.unitPrice > 0 ? formatMoney(c.unitPrice) : '-'}</td>
+      <td class="qty-col">
         <input type="number" min="1" value="${c.qty}" class="${inputClass}"
           onchange="updateCartQty('${c.id}', this.value)">
       </td>
-      <td class="subtotal-cell">
+      <td class="subtotal-cell subtotal-col">
         ${subtotal > 0 ? formatMoney(subtotal) : '-'}
       </td>
-      <td style="text-align:center;">
+      <td class="action-col">
         <button onclick="removeCartItem('${c.id}'); renderProdTable(getCurrentProducts())" style="background:none;border:none;color:var(--text-light);cursor:pointer;font-size:18px;padding:4px;" title="Remove">✕</button>
       </td>
     </tr>`;
