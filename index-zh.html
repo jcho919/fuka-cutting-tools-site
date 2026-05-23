@@ -179,6 +179,7 @@ body.lang-zh .zh-inline { display: inline; }
 .qty-input { width: 90px; padding: 7px 10px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; text-align: center; outline: none; transition: var(--transition); }
 .qty-input:focus { border-color: var(--primary); }
 .qty-input.error { border-color: var(--error); background: var(--error-bg); }
+.qty-input:disabled { background: var(--surface-2); color: var(--text-light); cursor: not-allowed; }
 .stock-ok { font-size: 12px; color: var(--success); font-weight: 600; }
 .stock-low { font-size: 12px; color: var(--warning); font-weight: 600; }
 .stock-zero { font-size: 12px; color: var(--error); font-weight: 600; }
@@ -205,21 +206,6 @@ body.lang-zh .zh-inline { display: inline; }
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-
-.bulk-qty {
-  width: 92px;
-  padding: 8px 10px;
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  text-align: center;
-  outline: none;
-}
-
-.bulk-qty:focus {
-  border-color: var(--primary);
-  background: var(--white);
 }
 
 .custom-tool-card {
@@ -761,7 +747,7 @@ body.lang-zh .zh-inline { display: inline; }
   .submit-bar .actions { flex-direction: column; }
   .bulk-toolbar { align-items: stretch; }
   .bulk-actions { width: 100%; }
-  .bulk-actions .btn, .bulk-qty { flex: 1 1 auto; }
+  .bulk-actions .btn { flex: 1 1 auto; }
   .order-settings-strip, .admin-settings-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 480px) {
@@ -1282,10 +1268,6 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .bulk-qty {
-    width: 100%;
-  }
-
   .order-table-wrap {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -1754,6 +1736,10 @@ body.lang-zh .workflow-step span {
               <span class="en-only">Selected: <strong id="prod-selected-count">0</strong></span>
               <span class="zh-only">已勾选：<strong id="prod-selected-count-zh">0</strong></span>
             </span>
+            <span style="margin-left:10px;">
+              <span class="en-only">Tick products, then enter quantity on each row.</span>
+              <span class="zh-only">勾选型号后，直接在该行输入数量。</span>
+            </span>
           </span>
           <div class="bulk-actions">
             <button class="btn btn-outline btn-sm" onclick="selectVisibleProducts(true)">
@@ -1763,11 +1749,6 @@ body.lang-zh .workflow-step span {
             <button class="btn btn-ghost btn-sm" onclick="selectVisibleProducts(false)">
               <span class="en-only">Clear Selection</span>
               <span class="zh-only">取消勾选</span>
-            </button>
-            <input class="bulk-qty" type="number" id="bulk-qty" min="1" value="1" aria-label="Bulk quantity">
-            <button class="btn btn-primary btn-sm" onclick="applyBulkQtyToSelected()">
-              <span class="en-only">Apply Qty</span>
-              <span class="zh-only">套用到已勾选</span>
             </button>
           </div>
         </div>
@@ -2912,7 +2893,8 @@ function renderProdTable(products) {
       </td>
       <td style="text-align:center;">
         <input type="number" min="0" value="${cartItem ? cartItem.qty : 0}" class="qty-input"
-          onclick="event.stopPropagation()" onchange="setProductQty('${p.id}', this.value)" ${inCart ? '' : 'disabled'}>
+          onclick="event.stopPropagation()" onchange="setProductQty('${p.id}', this.value)"
+          aria-label="${p.id} quantity" ${inCart ? '' : 'disabled'}>
       </td>
     </tr>`;
   }).join('');
@@ -2992,8 +2974,7 @@ function toggleCartItem(id) {
   if (idx >= 0) {
     cart.splice(idx, 1);
   } else {
-    const bulkQty = parseInt(document.getElementById('bulk-qty')?.value, 10) || 1;
-    cart.push({ id, qty: Math.max(1, bulkQty), unitPrice: getProductPrice(product), currency: orderCurrency, stock: product.stock });
+    cart.push({ id, qty: 1, unitPrice: getProductPrice(product), currency: orderCurrency, stock: product.stock });
   }
   renderCart();
   syncProductRow(id);
@@ -3068,7 +3049,6 @@ function updateProductSelectionCount() {
 }
 
 function selectVisibleProducts(checked) {
-  const bulkQty = Math.max(1, parseInt(document.getElementById('bulk-qty')?.value, 10) || 1);
   document.querySelectorAll('#prod-tbody input[type="checkbox"]').forEach(checkbox => {
     const id = checkbox.id.replace('prod-chk-', '');
     const product = PRODUCTS.find(p => p.id === id);
@@ -3076,41 +3056,12 @@ function selectVisibleProducts(checked) {
 
     const existing = cart.find(c => c.id === id);
     if (checked && !existing) {
-      cart.push({ id, qty: bulkQty, unitPrice: getProductPrice(product), currency: orderCurrency, stock: product.stock });
+      cart.push({ id, qty: 1, unitPrice: getProductPrice(product), currency: orderCurrency, stock: product.stock });
     }
     if (!checked && existing) {
       cart = cart.filter(c => c.id !== id);
     }
     checkbox.checked = checked;
-    syncProductRow(id);
-  });
-  renderCart();
-  updateProductSelectionCount();
-}
-
-function applyBulkQtyToSelected() {
-  const qty = Math.max(1, parseInt(document.getElementById('bulk-qty')?.value, 10) || 1);
-  const visibleSelected = [...document.querySelectorAll('#prod-tbody input[type="checkbox"]:checked')]
-    .map(input => input.id.replace('prod-chk-', ''));
-
-  if (!visibleSelected.length) {
-    alert(currentLang === 'en' ? 'Please tick products before applying quantity.' : '请先勾选产品，再套用数量。');
-    return;
-  }
-
-  visibleSelected.forEach(id => {
-    const product = PRODUCTS.find(p => p.id === id);
-    if (!product) return;
-    let item = cart.find(c => c.id === id);
-    if (!item) {
-      item = { id, qty, unitPrice: getProductPrice(product), currency: orderCurrency, stock: product.stock };
-      cart.push(item);
-    } else {
-      item.qty = qty;
-      item.unitPrice = getProductPrice(product);
-      item.currency = orderCurrency;
-      item.stock = product.stock;
-    }
     syncProductRow(id);
   });
   renderCart();
