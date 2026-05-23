@@ -1526,6 +1526,8 @@ body.lang-zh .workflow-step span {
   }
 }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
 </head>
 <body class="lang-zh">
 
@@ -3359,6 +3361,77 @@ function printOrder(orderId) {
   setTimeout(() => win.print(), 400);
 }
 
+async function waitForPdfLibraries() {
+  const started = Date.now();
+  while ((!window.html2canvas || !window.jspdf?.jsPDF) && Date.now() - started < 8000) {
+    await new Promise(resolve => setTimeout(resolve, 120));
+  }
+  if (!window.html2canvas || !window.jspdf?.jsPDF) {
+    throw new Error('PDF libraries are not available');
+  }
+}
+
+async function downloadOrderPDF(orderId, event) {
+  const order = findOrderById(orderId);
+  if (!order) return;
+  const button = event?.currentTarget;
+  const originalHtml = button?.innerHTML;
+  if (button) {
+    button.disabled = true;
+    button.innerHTML = currentLang === 'en' ? 'Generating PDF...' : '正在生成 PDF...';
+  }
+
+  const shell = document.createElement('div');
+  shell.style.position = 'fixed';
+  shell.style.left = '-10000px';
+  shell.style.top = '0';
+  shell.style.width = '1120px';
+  shell.style.background = '#fff';
+  shell.innerHTML = buildOrderDocumentHTML(order);
+  document.body.appendChild(shell);
+
+  try {
+    await waitForPdfLibraries();
+    if (document.fonts?.ready) await document.fonts.ready;
+    const docEl = shell.querySelector('.po-document');
+    const canvas = await window.html2canvas(docEl, {
+      scale: 2,
+      backgroundColor: '#ffffff',
+      useCORS: true,
+      logging: false,
+    });
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const pageWidth = 297;
+    const pageHeight = 210;
+    const margin = 8;
+    const imageWidth = pageWidth - margin * 2;
+    const imageHeight = canvas.height * imageWidth / canvas.width;
+    const imageData = canvas.toDataURL('image/png', 1.0);
+
+    let y = margin;
+    let remainingHeight = imageHeight;
+    pdf.addImage(imageData, 'PNG', margin, y, imageWidth, imageHeight);
+    while (remainingHeight > pageHeight - margin * 2) {
+      remainingHeight -= pageHeight - margin * 2;
+      y -= pageHeight - margin * 2;
+      pdf.addPage('a4', 'landscape');
+      pdf.addImage(imageData, 'PNG', margin, y, imageWidth, imageHeight);
+    }
+    pdf.save(`${order.id}_FUKA_purchase_order.pdf`);
+  } catch (error) {
+    alert(currentLang === 'en'
+      ? 'PDF download is unavailable in this browser. Please use Print / Save PDF instead.'
+      : '此浏览器暂时无法直接下载 PDF，请使用「打印 / 另存 PDF」。');
+  } finally {
+    shell.remove();
+    if (button) {
+      button.disabled = false;
+      button.innerHTML = originalHtml;
+    }
+  }
+}
+
 function archiveOrder(orderId) {
   const order = findOrderById(orderId);
   if (!order) return;
@@ -3656,13 +3729,17 @@ function submitOrder() {
     <div class="order-confirm">
       <div class="icon">📄</div>
       <h3>${currentLang === 'en' ? 'Purchase Order Generated' : '专业订单已生成'}</h3>
-      <p class="en-only">Preview the order below, then print, archive, email, or save it as a Word draft.</p>
-      <p class="zh-only">请先预览下方订单，然后选择打印、存档、电邮或暂存为 Word 文档。</p>
+      <p class="en-only">Preview the order below, then download it as PDF, print, archive, email, or save it as a Word draft.</p>
+      <p class="zh-only">请先预览下方订单，然后下载 PDF、打印、存档、电邮或暂存为 Word 文档。</p>
       <div class="order-id">${order.id}</div>
       <div class="order-doc-actions">
-        <button class="btn btn-primary" onclick="printOrder('${order.id}')">
-          <span class="en-only">Print / Save PDF</span>
-          <span class="zh-only">打印 / 另存 PDF</span>
+        <button class="btn btn-primary" onclick="downloadOrderPDF('${order.id}', event)">
+          <span class="en-only">Download PDF</span>
+          <span class="zh-only">下载 PDF</span>
+        </button>
+        <button class="btn btn-outline" onclick="printOrder('${order.id}')">
+          <span class="en-only">Print</span>
+          <span class="zh-only">打印</span>
         </button>
         <button class="btn btn-outline" onclick="archiveOrder('${order.id}')">
           <span class="en-only">Archive File</span>
