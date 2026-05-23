@@ -3164,6 +3164,39 @@ function getCustomerDraftData() {
   };
 }
 
+function getSelectorDraftData() {
+  return {
+    series: document.getElementById('sel-series')?.value || '',
+    subseries: document.getElementById('sel-subseries')?.value || '',
+    type: document.getElementById('sel-type')?.value || '',
+    diameter: document.getElementById('sel-diameter')?.value || '',
+  };
+}
+
+function getDraftSettingsSnapshot() {
+  return {
+    siteSettings: { ...siteSettings },
+    orderCurrency,
+    language: currentLang,
+    selector: getSelectorDraftData(),
+  };
+}
+
+function persistOrderDrafts() {
+  localStorage.setItem('fuka_order_drafts', JSON.stringify(orderDrafts));
+}
+
+function upsertOrderDraft(draft) {
+  const index = orderDrafts.findIndex(item => item.id === draft.id);
+  if (index >= 0) {
+    orderDrafts[index] = draft;
+  } else {
+    orderDrafts.unshift(draft);
+  }
+  persistOrderDrafts();
+  renderDraftList();
+}
+
 function buildOrderFromCart(status = 'draft') {
   const orderId = (status === 'draft' ? 'DRAFT-' : 'PO-') + Date.now().toString(36).toUpperCase();
   const subtotal = getCartTotal();
@@ -3209,6 +3242,7 @@ function buildOrderFromCart(status = 'draft') {
     total: totals.total,
     customer,
     allowOverStockOrders: !!siteSettings.allowOverStockOrders,
+    draftSettings: getDraftSettingsSnapshot(),
     status,
   };
 }
@@ -3441,13 +3475,23 @@ function archiveOrder(orderId) {
 function downloadOrderWord(orderId) {
   const order = findOrderById(orderId);
   if (!order) return;
+  let savedEditableDraft = false;
   if (order.status !== 'draft' && !orderDrafts.some(d => d.id === order.id)) {
-    orderDrafts.unshift({ ...order, status: 'draft', draftName: `FUKA Draft ${order.id}` });
-    localStorage.setItem('fuka_order_drafts', JSON.stringify(orderDrafts));
-    renderDraftList();
+    upsertOrderDraft({
+      ...order,
+      status: 'draft',
+      draftName: `FUKA Draft ${order.id}`,
+      draftSettings: order.draftSettings || getDraftSettingsSnapshot(),
+    });
+    savedEditableDraft = true;
   }
   const html = buildStandaloneOrderHTML(order);
   downloadBlob(`${order.id}_FUKA_purchase_order.doc`, html, 'application/msword;charset=utf-8');
+  if (savedEditableDraft) {
+    alert(currentLang === 'en'
+      ? 'Editable draft saved. You can reopen it from Saved Drafts later.'
+      : '已暂存为可修改草稿，之后可在「已暂存草稿」重新打开。');
+  }
 }
 
 function emailOrderToSupplier(orderId) {
@@ -3480,13 +3524,17 @@ function saveCurrentOrderDraft() {
     return;
   }
   const draft = buildOrderFromCart('draft');
-  orderDrafts.unshift(draft);
-  localStorage.setItem('fuka_order_drafts', JSON.stringify(orderDrafts));
-  renderDraftList();
-  downloadBlob(`${draft.id}_FUKA_order_draft.doc`, buildStandaloneOrderHTML(draft), 'application/msword;charset=utf-8');
+  const defaultName = draft.draftName;
+  const draftName = prompt(
+    currentLang === 'en' ? 'Draft name:' : '请输入草稿名称：',
+    defaultName
+  );
+  if (draftName === null) return;
+  draft.draftName = draftName.trim() || defaultName;
+  upsertOrderDraft(draft);
   alert(currentLang === 'en'
-    ? `Draft saved as ${draft.draftName}. A Word document has been downloaded.`
-    : `草稿已暂存为 ${draft.draftName}，Word 文档已下载。`);
+    ? `Draft saved as ${draft.draftName}. You can reopen it from Saved Drafts.`
+    : `草稿已暂存为 ${draft.draftName}，之后可在「已暂存草稿」重新打开修改。`);
 }
 
 function renderDraftList() {
@@ -3506,7 +3554,10 @@ function renderDraftList() {
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn btn-outline btn-sm" onclick="restoreDraft('${draft.id}')">
-          <span class="en-only">Reopen</span><span class="zh-only">重新打开</span>
+          <span class="en-only">Reopen & Edit</span><span class="zh-only">重新打开修改</span>
+        </button>
+        <button class="btn btn-outline btn-sm" onclick="downloadDraftWord('${draft.id}')">
+          <span class="en-only">Word</span><span class="zh-only">Word</span>
         </button>
         <button class="btn btn-ghost btn-sm" onclick="deleteDraft('${draft.id}')">
           <span class="en-only">Delete</span><span class="zh-only">删除</span>
@@ -3519,7 +3570,20 @@ function renderDraftList() {
 function restoreDraft(draftId) {
   const draft = orderDrafts.find(d => d.id === draftId);
   if (!draft) return;
-  orderCurrency = enforceCurrencyForLanguage(draft.currency || orderCurrency);
+  if (draft.draftSettings?.siteSettings) {
+    siteSettings = {
+      ...DEFAULT_SITE_SETTINGS,
+      ...siteSettings,
+      ...draft.draftSettings.siteSettings,
+    };
+    saveSiteSettingsState();
+  }
+  if (draft.draftSettings?.language && draft.draftSettings.language !== currentLang) {
+    currentLang = draft.draftSettings.language;
+    document.body.className = `lang-${currentLang}`;
+    localStorage.setItem('fuka_lang', currentLang);
+  }
+  orderCurrency = enforceCurrencyForLanguage(draft.draftSettings?.orderCurrency || draft.currency || orderCurrency);
   syncPricingControls();
   cart = draft.items.map(item => {
     if (item.custom) {
@@ -3550,15 +3614,41 @@ function restoreDraft(draftId) {
   if (document.getElementById('cust-email')) document.getElementById('cust-email').value = customer.email || '';
   if (document.getElementById('cust-phone')) document.getElementById('cust-phone').value = customer.phone || '';
   if (document.getElementById('cust-notes')) document.getElementById('cust-notes').value = customer.notes || '';
+  const selector = draft.draftSettings?.selector || {};
+  if (selector.series && document.getElementById('sel-series')) {
+    document.getElementById('sel-series').value = selector.series;
+    onSelSeries();
+    if (selector.subseries && document.getElementById('sel-subseries')) {
+      document.getElementById('sel-subseries').value = selector.subseries;
+      onSelSubseries();
+    }
+    if (selector.type && document.getElementById('sel-type')) {
+      document.getElementById('sel-type').value = selector.type;
+      onSelType();
+    }
+    if (selector.diameter && document.getElementById('sel-diameter')) {
+      document.getElementById('sel-diameter').value = selector.diameter;
+      onSelDiameter();
+    }
+  }
   renderCart();
   renderProdTable(getCurrentProducts());
   document.getElementById('cart-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  alert(currentLang === 'en'
+    ? `Draft reopened: ${draft.draftName || draft.id}`
+    : `已重新打开草稿：${draft.draftName || draft.id}`);
 }
 
 function deleteDraft(draftId) {
   orderDrafts = orderDrafts.filter(d => d.id !== draftId);
-  localStorage.setItem('fuka_order_drafts', JSON.stringify(orderDrafts));
+  persistOrderDrafts();
   renderDraftList();
+}
+
+function downloadDraftWord(draftId) {
+  const draft = orderDrafts.find(d => d.id === draftId);
+  if (!draft) return;
+  downloadBlob(`${draft.id}_FUKA_order_draft.doc`, buildStandaloneOrderHTML(draft), 'application/msword;charset=utf-8');
 }
 
 function renderCart() {
@@ -3750,8 +3840,8 @@ function submitOrder() {
           <span class="zh-only">电邮供应商</span>
         </button>
         <button class="btn btn-outline" onclick="downloadOrderWord('${order.id}')">
-          <span class="en-only">Save Word Draft</span>
-          <span class="zh-only">暂存 Word</span>
+          <span class="en-only">Save Editable Draft</span>
+          <span class="zh-only">暂存可修改草稿</span>
         </button>
       </div>
       <div class="order-document-frame">
