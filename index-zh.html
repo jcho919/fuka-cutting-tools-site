@@ -1793,7 +1793,7 @@ body.lang-zh .workflow-step span {
                 <th class="center"><span class="en-only">Dia</span><span class="zh-only">直径</span></th>
                 <th class="center"><span class="en-only">Flutes</span><span class="zh-only">刃数</span></th>
                 <th class="num"><span class="en-only">Stock</span><span class="zh-only">库存</span></th>
-                <th class="num"><span class="en-only">Price</span><span class="zh-only">单价</span></th>
+                <th class="num"><span class="en-only">Tax-included Unit Price</span><span class="zh-only">含税单价</span></th>
                 <th class="center"><span class="en-only">Qty</span><span class="zh-only">数量</span></th>
               </tr>
             </thead>
@@ -1867,7 +1867,7 @@ body.lang-zh .workflow-step span {
               <th class="select-col"><span class="en-only">✓</span><span class="zh-only">✓</span></th>
               <th><span class="en-only">Product</span><span class="zh-only">产品</span></th>
               <th class="stock-col"><span class="en-only">Stock</span><span class="zh-only">库存</span></th>
-              <th class="price-col"><span class="en-only">Unit Price</span><span class="zh-only">单价</span></th>
+              <th class="price-col"><span class="en-only">Tax-included Unit Price</span><span class="zh-only">含税单价</span></th>
               <th class="qty-col"><span class="en-only">Quantity</span><span class="zh-only">数量</span></th>
               <th class="subtotal-col"><span class="en-only">Subtotal</span><span class="zh-only">小计</span></th>
               <th class="action-col"></th>
@@ -2147,9 +2147,9 @@ body.lang-zh .workflow-step span {
                   <th><span class="en-only">Series</span><span class="zh-only">系列</span></th>
                   <th><span class="en-only">Type</span><span class="zh-only">类型</span></th>
                   <th><span class="en-only">Dia(mm)</span><span class="zh-only">直径</span></th>
-                  <th><span class="en-only">USD</span><span class="zh-only">美元</span></th>
-                  <th><span class="en-only">CNY</span><span class="zh-only">人民币</span></th>
-                  <th><span class="en-only">HKD</span><span class="zh-only">港币</span></th>
+                  <th><span class="en-only">USD Tax-included Unit Price</span><span class="zh-only">美元含税单价</span></th>
+                  <th><span class="en-only">CNY Tax-included Unit Price</span><span class="zh-only">人民币含税单价</span></th>
+                  <th><span class="en-only">HKD Tax-included Unit Price</span><span class="zh-only">港币含税单价</span></th>
                   <th><span class="en-only">Stock</span><span class="zh-only">库存</span></th>
                   <th><span class="en-only">Active</span><span class="zh-only">启用</span></th>
                   <th></th>
@@ -2224,18 +2224,18 @@ body.lang-zh .workflow-step span {
                 <input type="number" id="np-flute" min="1" value="2">
               </div>
               <div class="form-group">
-                <label class="en-only">USD Price</label>
-                <label class="zh-only">美元价</label>
+                <label class="en-only">USD Tax-included Unit Price</label>
+                <label class="zh-only">美元含税单价</label>
                 <input type="number" id="np-price-usd" step="0.01" min="0" placeholder="e.g. 35">
               </div>
               <div class="form-group">
-                <label class="en-only">CNY Price</label>
-                <label class="zh-only">人民币价</label>
+                <label class="en-only">CNY Tax-included Unit Price</label>
+                <label class="zh-only">人民币含税单价</label>
                 <input type="number" id="np-price-cny" step="0.01" min="0" placeholder="e.g. 260">
               </div>
               <div class="form-group">
-                <label class="en-only">HKD Price</label>
-                <label class="zh-only">港币价</label>
+                <label class="en-only">HKD Tax-included Unit Price</label>
+                <label class="zh-only">港币含税单价</label>
                 <input type="number" id="np-price-hkd" step="0.01" min="0" placeholder="e.g. 280">
               </div>
               <div class="form-group">
@@ -3282,7 +3282,7 @@ function buildOrderDocumentHTML(order) {
             <th style="width:130px;">Model / 型号</th>
             <th>Description / 产品说明</th>
             <th class="num" style="width:70px;">Qty / 数量</th>
-            <th class="num" style="width:112px;">Unit Price / 单价</th>
+            <th class="num" style="width:126px;">Tax-included Unit Price / 含税单价</th>
             <th class="num" style="width:120px;">Amount / 金额</th>
           </tr>
         </thead>
