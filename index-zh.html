@@ -590,6 +590,13 @@ body.lang-zh .zh-inline { display: inline; }
   height: auto;
 }
 
+.po-brand svg {
+  width: 128px;
+  height: auto;
+  flex-shrink: 0;
+  display: block;
+}
+
 .po-brand h1 {
   font-size: 24px;
   color: #12345A;
@@ -2095,10 +2102,18 @@ body.lang-zh .workflow-step span {
                 <option value="0">Tax Excluded / 不含税</option>
               </select>
             </div>
+            <div class="form-group">
+              <label class="en-only">Allow Orders Above Stock</label>
+              <label class="zh-only">库存不足时允许生成订单</label>
+              <select id="set-allow-overstock">
+                <option value="0">No, block order / 不允许</option>
+                <option value="1">Yes, allow order / 允许</option>
+              </select>
+            </div>
           </div>
           <div class="admin-settings-note">
-            <span class="en-only">Default rule: Traditional Chinese page uses CNY only. English page uses USD or HKD. Only CNY supports tax included / tax excluded.</span>
-            <span class="zh-only">默认规则：简体中文版只用人民币；英文版可用美元或港币。只有人民币支持含税 / 不含税。</span>
+            <span class="en-only">Default rule: Chinese page uses CNY only. English page uses USD or HKD. Only CNY supports tax. Stock shortage orders are blocked unless enabled above.</span>
+            <span class="zh-only">默认规则：简体中文版只用人民币；英文版可用美元或港币。只有人民币支持税项。库存不足订单默认不允许生成，除非在上方开启。</span>
           </div>
         </div>
 
@@ -2378,7 +2393,7 @@ const CURRENCY_META = {
   HKD: { symbol: 'HK$', label: 'HKD' },
 };
 const DEFAULT_PRODUCT_PRICES = { USD: 5, CNY: 50, HKD: 55 };
-const DEFAULT_SITE_SETTINGS = { currency: 'USD', taxRate: 13, taxIncluded: true };
+const DEFAULT_SITE_SETTINGS = { currency: 'USD', taxRate: 13, taxIncluded: true, allowOverStockOrders: false };
 let siteSettings = loadSiteSettings();
 let orderCurrency = siteSettings.currency;
 
@@ -2440,6 +2455,7 @@ function loadSiteSettings() {
         currency: englishCurrency,
         taxRate: Number.isFinite(parseFloat(parsed.taxRate)) ? parseFloat(parsed.taxRate) : DEFAULT_SITE_SETTINGS.taxRate,
         taxIncluded: parsed.taxIncluded !== false,
+        allowOverStockOrders: parsed.allowOverStockOrders === true,
       };
     } catch(e) {}
   }
@@ -2526,9 +2542,11 @@ function syncPricingControls() {
   const setCurrency = document.getElementById('set-currency');
   const setTaxRate = document.getElementById('set-tax-rate');
   const setTaxIncluded = document.getElementById('set-tax-included');
+  const setAllowOverstock = document.getElementById('set-allow-overstock');
   if (setCurrency) setCurrency.value = siteSettings.currency;
   if (setTaxRate) setTaxRate.value = siteSettings.taxRate;
   if (setTaxIncluded) setTaxIncluded.value = siteSettings.taxIncluded ? '1' : '0';
+  if (setAllowOverstock) setAllowOverstock.value = siteSettings.allowOverStockOrders ? '1' : '0';
 }
 
 function setOrderCurrency(currency) {
@@ -3127,6 +3145,13 @@ function escapeHtml(value) {
   }[char]));
 }
 
+function getOrderLogoHTML() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 110" role="img" aria-label="FUKA logo">
+    <ellipse cx="140" cy="55" rx="126" ry="38" transform="rotate(-8 140 55)" fill="#07894a"/>
+    <text x="40" y="72" font-family="Arial Black, Arial, Helvetica, sans-serif" font-size="64" font-style="italic" font-weight="900" fill="#fff" stroke="#353535" stroke-width="3">FUKA</text>
+  </svg>`;
+}
+
 function getCustomerDraftData() {
   return {
     company: document.getElementById('cust-company')?.value.trim() || '',
@@ -3181,6 +3206,7 @@ function buildOrderFromCart(status = 'draft') {
     taxAmount: totals.tax,
     total: totals.total,
     customer,
+    allowOverStockOrders: !!siteSettings.allowOverStockOrders,
     status,
   };
 }
@@ -3198,7 +3224,7 @@ function buildOrderDocumentHTML(order) {
     <div class="po-document">
       <div class="po-header">
         <div class="po-brand">
-          <img src="images/logo/fuka-logo-official.svg" alt="FUKA">
+          ${getOrderLogoHTML()}
           <div>
             <h1>FUKA Cutting Tools</h1>
             <div>High Precision Cutting Tools</div>
@@ -3497,7 +3523,12 @@ function renderCart() {
 
   const hasError = hasStockError();
   warnEl.style.display = hasError ? 'block' : 'none';
-  submitBtn.disabled = hasError || cart.length === 0;
+  if (warnEl && hasError) {
+    warnEl.innerHTML = siteSettings.allowOverStockOrders
+      ? `⚠️ <span class="en-only">Some items exceed available stock, but admin settings allow this order to be generated.</span><span class="zh-only">部分产品数量超出库存，但后台设置允许生成订单。</span>`
+      : `⚠️ <span class="en-only">Some items exceed available stock. Please correct before submitting.</span><span class="zh-only">部分产品数量超出库存，请更正后再提交。</span>`;
+  }
+  submitBtn.disabled = (hasError && !siteSettings.allowOverStockOrders) || cart.length === 0;
 
   tbody.innerHTML = cart.map(c => {
     const p = PRODUCTS.find(x => x.id === c.id);
@@ -3585,8 +3616,8 @@ function getFilteredProducts() {
 // ORDER SUBMISSION
 // ────────────────────────────────────────
 function submitOrder() {
-  if (hasStockError()) {
-    alert(currentLang === 'en' ? 'Please correct quantities before submitting.' : '请更正超出库存的数量后再提交。');
+  if (hasStockError() && !siteSettings.allowOverStockOrders) {
+    alert(currentLang === 'en' ? 'Please correct quantities before submitting, or allow stock shortage orders in admin settings.' : '请更正超出库存的数量，或在后台设置允许库存不足时生成订单。');
     return;
   }
   if (!cart.length) {
@@ -3701,6 +3732,7 @@ function saveSiteSettings() {
     currency: ['USD', 'HKD'].includes(currency) ? currency : 'USD',
     taxRate: Number.isFinite(taxRate) ? Math.max(0, taxRate) : 13,
     taxIncluded: document.getElementById('set-tax-included').value === '1',
+    allowOverStockOrders: document.getElementById('set-allow-overstock').value === '1',
   };
   orderCurrency = getLanguageDefaultCurrency(currentLang);
   saveSiteSettingsState();
