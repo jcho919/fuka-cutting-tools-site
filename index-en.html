@@ -622,7 +622,7 @@ body.lang-zh .zh-inline { display: inline; }
 }
 
 .po-meta-grid {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
 
@@ -1907,6 +1907,25 @@ body.lang-zh .workflow-step span {
             <label><span class="en-only">Notes / Special Requirements</span><span class="zh-only">备注 / 其他要求</span></label>
             <textarea id="cust-notes" rows="3" placeholder=""></textarea>
           </div>
+          <div class="form-group">
+            <label><span class="en-only">Payment Terms <span class="req">*</span></span><span class="zh-only">付款条件 <span class="req">*</span></span></label>
+            <select id="order-payment-term" onchange="onPaymentTermChange()"></select>
+          </div>
+          <div class="form-group" id="order-payment-custom-wrap" style="display:none;">
+            <label><span class="en-only">Custom Payment Terms</span><span class="zh-only">自定义付款条件</span></label>
+            <input type="text" id="order-payment-custom" placeholder="">
+          </div>
+          <div class="form-group">
+            <label><span class="en-only">Delivery Time <span class="req">*</span></span><span class="zh-only">交货时间 <span class="req">*</span></span></label>
+            <select id="order-delivery-mode" onchange="onDeliveryModeChange()">
+              <option value="stock">Ex-stock / 现货</option>
+              <option value="days">Within Days / 指定天数内交货</option>
+            </select>
+          </div>
+          <div class="form-group" id="order-delivery-days-wrap" style="display:none;">
+            <label><span class="en-only">Delivery Days</span><span class="zh-only">交货天数</span></label>
+            <input type="number" id="order-delivery-days" min="1" step="1" value="7">
+          </div>
         </div>
       </div>
 
@@ -2112,10 +2131,38 @@ body.lang-zh .workflow-step span {
                 <option value="1">Yes, allow order / 允许</option>
               </select>
             </div>
+            <div class="form-group">
+              <label class="en-only">Default Payment Terms</label>
+              <label class="zh-only">默认付款条件</label>
+              <select id="set-payment-term">
+                <option value="cash">Cash on Delivery / 现金交付</option>
+                <option value="monthly30">Monthly 30 Days / 月结 30 天</option>
+                <option value="monthly60">Monthly 60 Days / 月结 60 天</option>
+                <option value="custom">Custom / 自定义</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="en-only">Custom Payment Terms</label>
+              <label class="zh-only">自定义付款条件</label>
+              <input type="text" id="set-custom-payment-term" placeholder="e.g. 50% deposit, balance before delivery">
+            </div>
+            <div class="form-group">
+              <label class="en-only">Default Delivery Time</label>
+              <label class="zh-only">默认交货时间</label>
+              <select id="set-delivery-mode">
+                <option value="stock">Ex-stock / 现货</option>
+                <option value="days">Within Days / 指定天数内交货</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="en-only">Default Delivery Days</label>
+              <label class="zh-only">默认交货天数</label>
+              <input type="number" id="set-delivery-days" min="1" step="1" value="7">
+            </div>
           </div>
           <div class="admin-settings-note">
-            <span class="en-only">Default rule: Chinese page uses CNY only. English page uses USD or HKD. Only CNY supports tax. Stock shortage orders are blocked unless enabled above.</span>
-            <span class="zh-only">默认规则：简体中文版只用人民币；英文版可用美元或港币。只有人民币支持税项。库存不足订单默认不允许生成，除非在上方开启。</span>
+            <span class="en-only">Default rule: Chinese page uses CNY only. English page uses USD or HKD. Payment and delivery defaults can still be modified before generating each order.</span>
+            <span class="zh-only">默认规则：简体中文版只用人民币；英文版可用美元或港币。付款条件及交货时间会自动带入订单，下单前仍可修改。</span>
           </div>
         </div>
 
@@ -2395,7 +2442,22 @@ const CURRENCY_META = {
   HKD: { symbol: 'HK$', label: 'HKD' },
 };
 const DEFAULT_PRODUCT_PRICES = { USD: 5, CNY: 50, HKD: 55 };
-const DEFAULT_SITE_SETTINGS = { currency: 'USD', taxRate: 13, taxIncluded: true, allowOverStockOrders: false };
+const DEFAULT_SITE_SETTINGS = {
+  currency: 'USD',
+  taxRate: 13,
+  taxIncluded: true,
+  allowOverStockOrders: false,
+  paymentTerm: 'cash',
+  customPaymentTerm: '待确认',
+  deliveryMode: 'stock',
+  deliveryDays: 7,
+};
+const PAYMENT_TERM_LABELS = {
+  cash: { en: 'Cash on Delivery', zh: '现金交付' },
+  monthly30: { en: 'Monthly 30 Days', zh: '月结 30 天' },
+  monthly60: { en: 'Monthly 60 Days', zh: '月结 60 天' },
+  custom: { en: 'Custom', zh: '自定义' },
+};
 let siteSettings = loadSiteSettings();
 let orderCurrency = siteSettings.currency;
 
@@ -2454,10 +2516,15 @@ function loadSiteSettings() {
       const parsed = JSON.parse(saved);
       const englishCurrency = ['USD', 'HKD'].includes(parsed.currency) ? parsed.currency : DEFAULT_SITE_SETTINGS.currency;
       return {
+        ...DEFAULT_SITE_SETTINGS,
         currency: englishCurrency,
         taxRate: Number.isFinite(parseFloat(parsed.taxRate)) ? parseFloat(parsed.taxRate) : DEFAULT_SITE_SETTINGS.taxRate,
         taxIncluded: parsed.taxIncluded !== false,
         allowOverStockOrders: parsed.allowOverStockOrders === true,
+        paymentTerm: ['cash', 'monthly30', 'monthly60', 'custom'].includes(parsed.paymentTerm) ? parsed.paymentTerm : DEFAULT_SITE_SETTINGS.paymentTerm,
+        customPaymentTerm: String(parsed.customPaymentTerm || DEFAULT_SITE_SETTINGS.customPaymentTerm),
+        deliveryMode: parsed.deliveryMode === 'days' ? 'days' : DEFAULT_SITE_SETTINGS.deliveryMode,
+        deliveryDays: Math.max(1, parseInt(parsed.deliveryDays, 10) || DEFAULT_SITE_SETTINGS.deliveryDays),
       };
     } catch(e) {}
   }
@@ -2532,6 +2599,89 @@ function renderCurrencyOptions() {
   orderCurrencyEl.disabled = currentLang === 'zh';
 }
 
+function getPaymentTermLabel(value, customValue = '') {
+  if (value === 'custom') {
+    const custom = String(customValue || siteSettings.customPaymentTerm || '').trim();
+    return custom || PAYMENT_TERM_LABELS.custom[currentLang] || PAYMENT_TERM_LABELS.custom.en;
+  }
+  const labels = PAYMENT_TERM_LABELS[value] || PAYMENT_TERM_LABELS.cash;
+  return currentLang === 'en' ? labels.en : labels.zh;
+}
+
+function renderPaymentOptions() {
+  const select = document.getElementById('order-payment-term');
+  if (!select) return;
+  const previousValue = select.value;
+  const options = [
+    { value: 'cash', en: 'Cash on Delivery', zh: '现金交付' },
+    { value: 'monthly30', en: 'Monthly 30 Days', zh: '月结 30 天' },
+    { value: 'monthly60', en: 'Monthly 60 Days', zh: '月结 60 天' },
+    { value: 'custom', en: `Custom: ${siteSettings.customPaymentTerm}`, zh: `自定义：${siteSettings.customPaymentTerm}` },
+  ];
+  select.innerHTML = options.map(option => `<option value="${option.value}">${currentLang === 'en' ? option.en : option.zh}</option>`).join('');
+  select.value = previousValue || siteSettings.paymentTerm || DEFAULT_SITE_SETTINGS.paymentTerm;
+  const customInput = document.getElementById('order-payment-custom');
+  if (customInput && !customInput.value) customInput.value = siteSettings.customPaymentTerm || '';
+  onPaymentTermChange();
+}
+
+function syncOrderTermsControls() {
+  renderPaymentOptions();
+  const deliveryMode = document.getElementById('order-delivery-mode');
+  const deliveryDays = document.getElementById('order-delivery-days');
+  if (deliveryMode && !deliveryMode.dataset.initialized) {
+    deliveryMode.value = siteSettings.deliveryMode || DEFAULT_SITE_SETTINGS.deliveryMode;
+    deliveryMode.dataset.initialized = '1';
+  }
+  if (deliveryDays && !deliveryDays.dataset.initialized) {
+    deliveryDays.value = Math.max(1, parseInt(siteSettings.deliveryDays, 10) || DEFAULT_SITE_SETTINGS.deliveryDays);
+    deliveryDays.dataset.initialized = '1';
+  }
+  onDeliveryModeChange();
+}
+
+function onPaymentTermChange() {
+  const select = document.getElementById('order-payment-term');
+  const wrap = document.getElementById('order-payment-custom-wrap');
+  if (wrap) wrap.style.display = select?.value === 'custom' ? 'block' : 'none';
+}
+
+function onDeliveryModeChange() {
+  const mode = document.getElementById('order-delivery-mode')?.value;
+  const wrap = document.getElementById('order-delivery-days-wrap');
+  if (wrap) wrap.style.display = mode === 'days' ? 'block' : 'none';
+}
+
+function getOrderTermsData() {
+  const paymentTerm = document.getElementById('order-payment-term')?.value || siteSettings.paymentTerm || DEFAULT_SITE_SETTINGS.paymentTerm;
+  const paymentCustom = document.getElementById('order-payment-custom')?.value.trim() || siteSettings.customPaymentTerm || '';
+  const deliveryMode = document.getElementById('order-delivery-mode')?.value || siteSettings.deliveryMode || DEFAULT_SITE_SETTINGS.deliveryMode;
+  const deliveryDays = Math.max(1, parseInt(document.getElementById('order-delivery-days')?.value, 10) || siteSettings.deliveryDays || DEFAULT_SITE_SETTINGS.deliveryDays);
+  return {
+    paymentTerm,
+    paymentCustom,
+    paymentLabel: getPaymentTermLabel(paymentTerm, paymentCustom),
+    deliveryMode,
+    deliveryDays,
+    deliveryLabel: deliveryMode === 'stock'
+      ? (currentLang === 'en' ? 'Ex-stock' : '现货')
+      : (currentLang === 'en' ? `Within ${deliveryDays} days` : `${deliveryDays} 天内交货`),
+  };
+}
+
+function applyOrderTermsData(orderTerms = {}) {
+  const paymentTerm = document.getElementById('order-payment-term');
+  const paymentCustom = document.getElementById('order-payment-custom');
+  const deliveryMode = document.getElementById('order-delivery-mode');
+  const deliveryDays = document.getElementById('order-delivery-days');
+  if (paymentTerm && orderTerms.paymentTerm) paymentTerm.value = orderTerms.paymentTerm;
+  if (paymentCustom) paymentCustom.value = orderTerms.paymentCustom || siteSettings.customPaymentTerm || '';
+  if (deliveryMode && orderTerms.deliveryMode) deliveryMode.value = orderTerms.deliveryMode;
+  if (deliveryDays && orderTerms.deliveryDays) deliveryDays.value = orderTerms.deliveryDays;
+  onPaymentTermChange();
+  onDeliveryModeChange();
+}
+
 function syncPricingControls() {
   orderCurrency = enforceCurrencyForLanguage(orderCurrency);
   renderCurrencyOptions();
@@ -2545,10 +2695,19 @@ function syncPricingControls() {
   const setTaxRate = document.getElementById('set-tax-rate');
   const setTaxIncluded = document.getElementById('set-tax-included');
   const setAllowOverstock = document.getElementById('set-allow-overstock');
+  const setPaymentTerm = document.getElementById('set-payment-term');
+  const setCustomPaymentTerm = document.getElementById('set-custom-payment-term');
+  const setDeliveryMode = document.getElementById('set-delivery-mode');
+  const setDeliveryDays = document.getElementById('set-delivery-days');
   if (setCurrency) setCurrency.value = siteSettings.currency;
   if (setTaxRate) setTaxRate.value = siteSettings.taxRate;
   if (setTaxIncluded) setTaxIncluded.value = siteSettings.taxIncluded ? '1' : '0';
   if (setAllowOverstock) setAllowOverstock.value = siteSettings.allowOverStockOrders ? '1' : '0';
+  if (setPaymentTerm) setPaymentTerm.value = siteSettings.paymentTerm || DEFAULT_SITE_SETTINGS.paymentTerm;
+  if (setCustomPaymentTerm) setCustomPaymentTerm.value = siteSettings.customPaymentTerm || '';
+  if (setDeliveryMode) setDeliveryMode.value = siteSettings.deliveryMode || DEFAULT_SITE_SETTINGS.deliveryMode;
+  if (setDeliveryDays) setDeliveryDays.value = Math.max(1, parseInt(siteSettings.deliveryDays, 10) || DEFAULT_SITE_SETTINGS.deliveryDays);
+  syncOrderTermsControls();
 }
 
 function setOrderCurrency(currency) {
@@ -3202,6 +3361,7 @@ function buildOrderFromCart(status = 'draft') {
   const subtotal = getCartTotal();
   const totals = calculateTotals(subtotal);
   const customer = getCustomerDraftData();
+  const orderTerms = getOrderTermsData();
   return {
     id: orderId,
     draftName: status === 'draft' ? `FUKA Draft ${new Date().toISOString().slice(0, 10)} ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : '',
@@ -3241,6 +3401,7 @@ function buildOrderFromCart(status = 'draft') {
     taxAmount: totals.tax,
     total: totals.total,
     customer,
+    orderTerms,
     allowOverStockOrders: !!siteSettings.allowOverStockOrders,
     draftSettings: getDraftSettingsSnapshot(),
     status,
@@ -3255,6 +3416,12 @@ function buildOrderDocumentHTML(order) {
   const taxLabel = currency === 'CNY'
     ? `${order.taxIncluded ? 'Tax Included' : 'Tax Excluded'} ${order.taxRate || 0}%`
     : 'No tax for USD/HKD';
+  const orderTerms = order.orderTerms || {
+    paymentLabel: getPaymentTermLabel(siteSettings.paymentTerm, siteSettings.customPaymentTerm),
+    deliveryLabel: siteSettings.deliveryMode === 'stock'
+      ? (currentLang === 'en' ? 'Ex-stock' : '现货')
+      : (currentLang === 'en' ? `Within ${siteSettings.deliveryDays} days` : `${siteSettings.deliveryDays} 天内交货`),
+  };
 
   return `
     <div class="po-document">
@@ -3290,6 +3457,14 @@ function buildOrderDocumentHTML(order) {
         <div class="po-box">
           <h3>Tax / 税项</h3>
           <strong>${escapeHtml(taxLabel)}</strong>
+        </div>
+        <div class="po-box">
+          <h3>Payment Terms / 付款条件</h3>
+          <strong>${escapeHtml(orderTerms.paymentLabel || '-')}</strong>
+        </div>
+        <div class="po-box">
+          <h3>Delivery Time / 交货时间</h3>
+          <strong>${escapeHtml(orderTerms.deliveryLabel || '-')}</strong>
         </div>
       </div>
 
@@ -3614,6 +3789,7 @@ function restoreDraft(draftId) {
   if (document.getElementById('cust-email')) document.getElementById('cust-email').value = customer.email || '';
   if (document.getElementById('cust-phone')) document.getElementById('cust-phone').value = customer.phone || '';
   if (document.getElementById('cust-notes')) document.getElementById('cust-notes').value = customer.notes || '';
+  applyOrderTermsData(draft.orderTerms || {});
   const selector = draft.draftSettings?.selector || {};
   if (selector.series && document.getElementById('sel-series')) {
     document.getElementById('sel-series').value = selector.series;
@@ -3798,6 +3974,15 @@ function submitOrder() {
     alert(currentLang === 'en' ? 'Please enter a valid email address.' : '请输入有效的电邮地址。');
     return;
   }
+  const terms = getOrderTermsData();
+  if (terms.paymentTerm === 'custom' && !terms.paymentCustom.trim()) {
+    alert(currentLang === 'en' ? 'Please enter custom payment terms.' : '请输入自定义付款条件。');
+    return;
+  }
+  if (terms.deliveryMode === 'days' && (!terms.deliveryDays || terms.deliveryDays < 1)) {
+    alert(currentLang === 'en' ? 'Please enter delivery days.' : '请输入交货天数。');
+    return;
+  }
 
   const order = buildOrderFromCart('pending');
 
@@ -3895,14 +4080,25 @@ function switchTab(tab) {
 function saveSiteSettings() {
   const currency = document.getElementById('set-currency').value;
   const taxRate = parseFloat(document.getElementById('set-tax-rate').value);
+  const deliveryDays = parseInt(document.getElementById('set-delivery-days').value, 10);
   siteSettings = {
     currency: ['USD', 'HKD'].includes(currency) ? currency : 'USD',
     taxRate: Number.isFinite(taxRate) ? Math.max(0, taxRate) : 13,
     taxIncluded: document.getElementById('set-tax-included').value === '1',
     allowOverStockOrders: document.getElementById('set-allow-overstock').value === '1',
+    paymentTerm: document.getElementById('set-payment-term').value,
+    customPaymentTerm: document.getElementById('set-custom-payment-term').value.trim() || DEFAULT_SITE_SETTINGS.customPaymentTerm,
+    deliveryMode: document.getElementById('set-delivery-mode').value,
+    deliveryDays: Math.max(1, Number.isFinite(deliveryDays) ? deliveryDays : DEFAULT_SITE_SETTINGS.deliveryDays),
   };
   orderCurrency = getLanguageDefaultCurrency(currentLang);
   saveSiteSettingsState();
+  applyOrderTermsData({
+    paymentTerm: siteSettings.paymentTerm,
+    paymentCustom: siteSettings.customPaymentTerm,
+    deliveryMode: siteSettings.deliveryMode,
+    deliveryDays: siteSettings.deliveryDays,
+  });
   setOrderCurrency(orderCurrency);
   alert(currentLang === 'en' ? 'Settings saved.' : '设置已保存。');
 }
